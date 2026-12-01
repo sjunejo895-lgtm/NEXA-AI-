@@ -17,19 +17,34 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Build APK
+      - name: Extract project ZIP
         run: |
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          else
-            echo "Gradle wrapper missing"
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          mkdir -p extracted
+          find . -maxdepth 1 -name '*.zip' -print0 | while IFS= read -r -d '' file; do
+            unzip -o "$file" -d extracted
+          done
+
+      - name: Find and build Android project
+        run: |
+          WRAPPER=$(find . -type f -name gradlew \
+            -not -path './.github/*' | head -n 1)
+
+          if [ -z "$WRAPPER" ]; then
+            echo "ERROR: gradlew not found in ZIP"
+            find . -maxdepth 4 -type f
             exit 1
           fi
+
+          PROJECT_DIR=$(dirname "$WRAPPER")
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: APK
           path: '**/build/outputs/apk/**/*.apk'
-      
+          if-no-files-found: error
